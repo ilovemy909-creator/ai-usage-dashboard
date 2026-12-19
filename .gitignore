@@ -1,0 +1,15 @@
+# Local runtime data
+data/
+
+# Optional local provider config
+config.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Secrets & environment
+.env
+.env.*
+!.env.example

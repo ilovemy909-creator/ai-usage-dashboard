@@ -1,0 +1,13 @@
+{
+  "disabled_providers": [],
+  "custom_providers": [
+    {
+      "id": "my-ai-tool",
+      "name": "My AI Tool",
+      "command": ["python3", "path/to/my_provider.py"],
+      "enabled": false,
+      "optional": true,
+      "timeout": 30
+    }
+  ]
+}

@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Usage Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-subtle: #192233;
+      --border: #243045;
+      --text: #e6edf7;
+      --muted: #8ea0ba;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --warn-border: rgba(245, 158, 11, 0.45);
+      --err-bg: rgba(239, 68, 68, 0.12);
+      --err-border: rgba(239, 68, 68, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top right, #142033 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+      padding: 24px 16px 40px;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 16px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      flex-shrink: 0;
+    }
+
+    .status-dot.stale {
+      background: var(--amber);
+    }
+
+    .status-dot.error {
+      background: var(--red);
+    }
+
+    .pace-legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .pace-legend-swatch {
+      position: relative;
+      display: inline-block;
+      width: 24px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .pace-legend-swatch::after {
+      content: "";
+      position: absolute;
+      left: 55%;
+      top: -3px;
+      bottom: -3px;
+      width: 2px;
+      background: #f8fafc;
+      border-radius: 1px;
+      box-shadow: 0 0 4px rgba(248, 250, 252, 0.7);
+    }
+
+    .banner {
+      display: none;
+      margin-bottom: 18px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: #fde68a;
+      font-size: 0.92rem;
+    }
+
+    .banner.visible {
+      display: block;
+    }
+
+    .banner.error {
+      border-color: var(--err-border);
+      background: var(--err-bg);
+      color: #fecaca;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    @media (max-width: 720px) {
+      body {
+        padding: 16px 12px 28px;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 18px 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card.primary-card {
+      border-color: #2f4263;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 600;
+    }
+
+    .provider-statuses {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .section-subtitle {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .badge {
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    .badge.error {
+      background: var(--err-bg);
+      color: #fca5a5;
+      border-color: var(--err-border);
+    }
+
+    .badge.loading {
+      background: rgba(142, 160, 186, 0.14);
+      color: var(--muted);
+      border-color: rgba(142, 160, 186, 0.3);
+    }
+
+    .limits {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .limit-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .limit-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .limit-name-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .provider-tag {
+      font-size: 0.7rem;
+      font-weight: 650;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--muted);
+    }
+
+    .provider-tag.claude {
+      background: rgba(167, 139, 250, 0.14);
+      border-color: rgba(167, 139, 250, 0.38);
+      color: #c4b5fd;
+    }
+
+    .provider-tag.antigravity {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+    }
+
+    .provider-tag.codex {
+      background: rgba(45, 212, 191, 0.12);
+      border-color: rgba(45, 212, 191, 0.35);
+      color: #5eead4;
+    }
+
+    .provider-tag.custom-0 {
+      background: rgba(244, 114, 182, 0.13);
+      border-color: rgba(244, 114, 182, 0.35);
+      color: #f9a8d4;
+    }
+
+    .provider-tag.custom-1 {
+      background: rgba(129, 140, 248, 0.14);
+      border-color: rgba(129, 140, 248, 0.38);
+      color: #a5b4fc;
+    }
+
+    .provider-tag.custom-2 {
+      background: rgba(34, 211, 238, 0.12);
+      border-color: rgba(34, 211, 238, 0.35);
+      color: #67e8f9;
+    }
+
+    .limit-name {
+      font-size: 0.94rem;
+      font-weight: 550;
+      color: var(--text);
+    }
+
+    .limit-figures {
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .limit-figures .remaining {
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-left: 6px;
+    }
+
+    .bar-wrap {
+      position: relative;
+      padding: 4px 0;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease, background-color 0.25s ease;
+    }
+
+    .bar-fill.green {
+      background: var(--green);
+    }
+
+    .bar-fill.amber {
+      background: var(--amber);
+    }
+
+    .bar-fill.red {
+      background: var(--red);
+    }
+
+    .pace-marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      transform: translateX(-50%);
+      background: #f8fafc;
+      border-radius: 1px;
+      box-shadow: 0 0 0 1px rgba(11, 15, 23, 0.75), 0 0 6px rgba(248, 250, 252, 0.65);
+      pointer-events: auto;
+      cursor: help;
+    }
+
+    .pace-marker::before {
+      content: "";
+      position: absolute;
+      top: -4px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-top: 5px solid #f8fafc;
+    }
+
+    .limit-sub {
+      font-size: 0.79rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pace-tag {
+      font-variant-numeric: tabular-nums;
+      font-size: 0.76rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(142, 160, 186, 0.12);
+      color: var(--muted);
+    }
+
+    .pace-tag.under {
+      background: rgba(34, 197, 94, 0.12);
+      color: #86efac;
+    }
+
+    .pace-tag.ahead {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+    }
+
+    .pace-tag.high {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+    }
+
+    .vchart-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 14px;
+    }
+
+    .vbar-card {
+      background: #0f1520;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      text-align: center;
+    }
+
+    .vbar-top {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .vbar-pct {
+      font-size: 1.15rem;
+      font-weight: 650;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .vbar-rem {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .vbar-stage {
+      position: relative;
+      width: 68px;
+      height: 148px;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      padding: 0 8px;
+    }
+
+    .vbar-track {
+      position: relative;
+      width: 48px;
+      height: 100%;
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .vbar-guide {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 1px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .vbar-guide.amber {
+      bottom: 60%;
+      border-top: 1px dashed rgba(245, 158, 11, 0.35);
+    }
+
+    .vbar-guide.red {
+      bottom: 85%;
+      border-top: 1px dashed rgba(239, 68, 68, 0.38);
+    }
+
+    .vbar-fill {
+      width: 100%;
+      border-radius: 0 0 9px 9px;
+      transition: height 0.35s ease, background-color 0.25s ease;
+      position: relative;
+      z-index: 2;
+    }
+
+    .vbar-fill.green {
+      background: var(--green);
+    }
+
+    .vbar-fill.amber {
+      background: var(--amber);
+    }
+
+    .vbar-fill.red {
+      background: var(--red);
+    }
+
+    .vbar-pace-marker {
+      position: absolute;
+      left: 2px;
+      right: 2px;
+      height: 2px;
+      transform: translateY(50%);
+      background: #f8fafc;
+      border-radius: 1px;
+      box-shadow: 0 0 0 1px rgba(11, 15, 23, 0.75), 0 0 6px rgba(248, 250, 252, 0.65);
+      pointer-events: auto;
+      cursor: help;
+      z-index: 3;
+    }
+
+    .vbar-pace-marker::before {
+      content: "";
+      position: absolute;
+      left: -5px;
+      top: 50%;
+      transform: translateY(-50%);
+      border-top: 4px solid transparent;
+      border-bottom: 4px solid transparent;
+      border-left: 5px solid #f8fafc;
+    }
+
+    .vbar-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      width: 100%;
+    }
+
+    .vbar-name {
+      font-size: 0.9rem;
+      font-weight: 550;
+      color: var(--text);
+    }
+
+    .vbar-reset {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 520px) {
+      .vchart-grid {
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      }
+
+      .vbar-stage {
+        height: 122px;
+      }
+    }
+
+    .error-box {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--err-border);
+      background: var(--err-bg);
+      color: #fecaca;
+      font-size: 0.9rem;
+      word-break: break-word;
+    }
+
+    .setup-box {
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f1520;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .setup-box strong {
+      color: var(--text);
+    }
+
+    .setup-box code {
+      background: var(--surface-subtle);
+      color: #7dd3fc;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.82rem;
+    }
+
+    .empty-note {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin: 0;
+    }
+
+    .raw-output {
+      margin: 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: #0d131d;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-x: auto;
+    }
+
+    .activity-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      font-size: 0.76rem;
+      font-variant-numeric: tabular-nums;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .stat-pill strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .combined-box {
+      background: #0f1520;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .combined-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .combined-label {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .combined-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .heatmap-panel {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .heatmap-scroll {
+      position: relative;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .heatmap-svg {
+      display: block;
+      width: 100%;
+      min-width: 600px;
+      height: auto;
+      user-select: none;
+    }
+
+    .heatmap-cell {
+      cursor: pointer;
+      transition: stroke 0.1s ease;
+    }
+
+    .heatmap-cell:hover {
+      stroke: rgba(248, 250, 252, 0.75);
+      stroke-width: 1.2;
+    }
+
+    .heatmap-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .heatmap-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .heatmap-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 2.5px;
+      display: inline-block;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .heatmap-tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(11, 15, 23, 0.96);
+      border: 1px solid #334563;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.76rem;
+      color: var(--text);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+      display: none;
+      z-index: 50;
+      min-width: 180px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .heatmap-tooltip.visible {
+      display: block;
+    }
+
+    .tooltip-time {
+      color: var(--muted);
+      font-size: 0.72rem;
+      margin-bottom: 4px;
+      border-bottom: 1px solid rgba(142, 160, 186, 0.18);
+      padding-bottom: 3px;
+    }
+
+    .tooltip-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      line-height: 1.5;
+    }
+
+    footer {
+      margin-top: 22px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>AI Usage Dashboard</h1>
+      <div class="meta">
+        <span id="status-dot" class="status-dot"></span>
+        <span id="last-updated">Loading…</span>
+      </div>
+    </header>
+
+    <div class="pace-legend">
+      <span class="pace-legend-swatch" aria-hidden="true"></span>
+      <span>White tick on each active bar marks expected linear pace for the current window.</span>
+    </div>
+
+    <div id="stale-banner" class="banner" role="alert"></div>
+    <div id="fetch-banner" class="banner error" role="alert"></div>
+
+    <main class="stack">
+      <section class="card primary-card" aria-labelledby="weekly-heading">
+        <div class="card-header">
+          <h2 id="weekly-heading" class="card-title">Weekly Usage</h2>
+          <div id="provider-statuses" class="provider-statuses">
+            <span class="badge loading">Detecting providers…</span>
+          </div>
+        </div>
+        <div id="weekly-body" class="limits">
+          <p class="empty-note">Waiting for first snapshot…</p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="five-hour-heading">
+        <div class="card-header">
+          <h2 id="five-hour-heading" class="card-title">5-Hour Usage</h2>
+          <span class="section-subtitle">Rolling short-term windows</span>
+        </div>
+        <div id="five-hour-body" class="vchart-grid">
+          <p class="empty-note">Waiting for first snapshot…</p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="history-heading">
+        <div class="card-header">
+          <h2 id="history-heading" class="card-title">Weekly Activity &amp; Combined Utilisation</h2>
+          <div class="activity-stats">
+            <span id="active-weeks-pill" class="stat-pill">Active weeks: <strong>0</strong></span>
+            <span id="this-week-pill" class="stat-pill">This week: <strong>—</strong></span>
+          </div>
+        </div>
+
+        <div class="combined-box">
+          <div class="combined-top">
+            <span class="combined-label">Combined Weekly Utilisation</span>
+            <span id="combined-figures" class="combined-sub">Waiting for snapshot…</span>
+          </div>
+          <div class="bar-track" role="progressbar" aria-label="Combined Weekly Utilisation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="combined-track">
+            <div id="combined-fill" class="bar-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="heatmap-panel">
+          <div id="heatmap-scroll" class="heatmap-scroll">
+            <div id="heatmap-stage"></div>
+          </div>
+          <div class="heatmap-footer">
+            <span>52-week history (each column = 1 week, shaded by peak weekly % used). Dark squares = no recorded usage.</span>
+            <div class="heatmap-legend" aria-label="Weekly utilisation intensity legend">
+              <span>0%</span>
+              <span class="heatmap-swatch" style="background:#161b22" title="0% / No data"></span>
+              <span class="heatmap-swatch" style="background:#0c2d48" title="1–24%"></span>
+              <span class="heatmap-swatch" style="background:#145374" title="25–49%"></span>
+              <span class="heatmap-swatch" style="background:#1e88c9" title="50–74%"></span>
+              <span class="heatmap-swatch" style="background:#38bdf8" title="75–100%"></span>
+              <span>100%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="heatmap-tooltip" class="heatmap-tooltip" role="tooltip"></div>
+
+    <footer>
+      Auto-refreshes every 60 seconds · Collector runs every 5 minutes · Local only
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const POLL_INTERVAL_MS = 60_000;
+      const INITIAL_RETRY_MS = 3_000;
+      const STALE_MINUTES = 15;
+      const SVG_NS = "http://www.w3.org/2000/svg";
+
+      const HEAT_COLORS = [
+        "#161b22", // level 0: none
+        "#0c2d48", // level 1: 1–24%
+        "#145374", // level 2: 25–49%
+        "#1e88c9", // level 3: 50–74%
+        "#38bdf8", // level 4: 75–100%
+      ];
+
+      const statusDot = document.getElementById("status-dot");
+      const lastUpdatedEl = document.getElementById("last-updated");
+      const staleBanner = document.getElementById("stale-banner");
+      const fetchBanner = document.getElementById("fetch-banner");
+      const providerStatusesEl = document.getElementById("provider-statuses");
+      const weeklyBody = document.getElementById("weekly-body");
+      const fiveHourBody = document.getElementById("five-hour-body");
+      const activeWeeksPill = document.getElementById("active-weeks-pill");
+      const thisWeekPill = document.getElementById("this-week-pill");
+      const combinedFiguresEl = document.getElementById("combined-figures");
+      const combinedTrackEl = document.getElementById("combined-track");
+      const combinedFillEl = document.getElementById("combined-fill");
+      const heatmapScrollEl = document.getElementById("heatmap-scroll");
+      const heatmapStageEl = document.getElementById("heatmap-stage");
+      const heatmapTooltipEl = document.getElementById("heatmap-tooltip");
+
+      let latestData = null;
+      let latestHistory = { points: [], weekly: {} };
+      let pollTimer = null;
+      let hasScrolledHeatmap = false;
+
+      function formatPercent(value) {
+        const num = Math.max(0, Math.min(100, Number(value) || 0));
+        const rounded = Math.round(num * 10) / 10;
+        return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`;
+      }
+
+      function providerTagClass(providerId) {
+        const key = String(providerId || "").toLowerCase();
+        if (key === "claude" || key === "antigravity" || key === "codex") {
+          return key;
+        }
+        let hash = 0;
+        for (let i = 0; i < key.length; i++) {
+          hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+        }
+        return `custom-${hash % 3}`;
+      }
+
+      function barColorClass(percentUsed, expectedPct = null) {
+        if (percentUsed > 85) return "red";
+        if (typeof expectedPct === "number" && !Number.isNaN(expectedPct)) {
+          const delta = percentUsed - expectedPct;
+          if (delta >= 15) return "red";
+          if (delta >= 5) return "amber";
+        }
+        if (percentUsed >= 60) return "amber";
+        return "green";
+      }
+
+      function computeExpectedPace(resetsAt, windowSeconds) {
+        if (!resetsAt || !windowSeconds) return null;
+        const targetMs = Date.parse(resetsAt);
+        if (Number.isNaN(targetMs)) return null;
+        const windowMs = windowSeconds * 1000;
+        const remainingMs = Math.max(0, targetMs - Date.now());
+        if (remainingMs > windowMs) return 0;
+        const elapsedMs = Math.max(0, Math.min(windowMs, windowMs - remainingMs));
+        return (elapsedMs / windowMs) * 100;
+      }
+
+      function formatRelativeReset(resetsAt, fallbackText) {
+        if (resetsAt) {
+          const target = Date.parse(resetsAt);
+          if (!Number.isNaN(target)) {
+            const diffSec = Math.floor((target - Date.now()) / 1000);
+            if (diffSec <= 0) return "Resets soon";
+            const totalMin = Math.ceil(diffSec / 60);
+            const days = Math.floor(totalMin / 1440);
+            const hours = Math.floor((totalMin % 1440) / 60);
+            const mins = totalMin % 60;
+            if (days > 0) return `Resets in ${days}d${hours ? ` ${hours}h` : ""}`;
+            if (hours > 0) return `Resets in ${hours}h${mins ? ` ${mins}m` : ""}`;
+            return `Resets in ${mins}m`;
+          }
+        }
+        if (fallbackText) {
+          return fallbackText === "now" ? "Resets soon" : `Resets in ${fallbackText}`;
+        }
+        return "Full allowance available";
+      }
+
+      function formatLocalTime(isoStr) {
+        if (!isoStr) return "";
+        const dt = new Date(isoStr);
+        if (Number.isNaN(dt.getTime())) return "";
+        return dt.toLocaleString(undefined, {
+          weekday: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      }
+
+      function createLimitRow(limit, provider) {
+        const pct = Math.max(0, Math.min(100, Number(limit.percent_used) || 0));
+        const remaining = Math.max(0, 100 - pct);
+        const expectedPct = computeExpectedPace(limit.resets_at, limit.window_seconds);
+
+        const row = document.createElement("div");
+        row.className = "limit-row";
+
+        const top = document.createElement("div");
+        top.className = "limit-top";
+
+        const nameWrap = document.createElement("span");
+        nameWrap.className = "limit-name-wrap";
+
+        const tag = document.createElement("span");
+        tag.className = `provider-tag ${providerTagClass(provider.id)}`;
+        tag.textContent = provider.name;
+        nameWrap.appendChild(tag);
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "limit-name";
+        nameEl.textContent = limit.label || "All models";
+        nameWrap.appendChild(nameEl);
+
+        const figEl = document.createElement("span");
+        figEl.className = "limit-figures";
+        figEl.textContent = `${formatPercent(pct)} used`;
+
+        const remEl = document.createElement("span");
+        remEl.className = "remaining";
+        remEl.textContent = `(${formatPercent(remaining)} left)`;
+        figEl.appendChild(remEl);
+
+        top.append(nameWrap, figEl);
+
+        const barWrap = document.createElement("div");
+        barWrap.className = "bar-wrap";
+
+        const track = document.createElement("div");
+        track.className = "bar-track";
+        track.setAttribute("role", "progressbar");
+        track.setAttribute("aria-label", `${provider.name} ${limit.label}`);
+        track.setAttribute("aria-valuemin", "0");
+        track.setAttribute("aria-valuemax", "100");
+        track.setAttribute("aria-valuenow", String(Math.round(pct)));
+
+        const fill = document.createElement("div");
+        fill.className = `bar-fill ${barColorClass(pct, expectedPct)}`;
+        fill.style.width = `${pct}%`;
+        track.appendChild(fill);
+        barWrap.appendChild(track);
+
+        let paceBadge = null;
+        if (expectedPct !== null) {
+          const roundedPace = Math.round(expectedPct);
+          const delta = Math.round(pct - expectedPct);
+          const marker = document.createElement("div");
+          marker.className = "pace-marker";
+          marker.style.left = `${Math.max(0.5, Math.min(99.5, expectedPct))}%`;
+
+          const deltaWords = delta === 0
+            ? "right on pace"
+            : delta > 0
+              ? `${delta}% ahead of pace`
+              : `${Math.abs(delta)}% below pace`;
+          marker.title = `Expected linear pace: ${roundedPace}% elapsed (${deltaWords})`;
+          marker.setAttribute("aria-label", marker.title);
+          barWrap.appendChild(marker);
+
+          paceBadge = document.createElement("span");
+          let paceClass = "pace-tag";
+          if (delta <= -3) {
+            paceClass += " under";
+          } else if (delta >= 15) {
+            paceClass += " high";
+          } else if (delta >= 3) {
+            paceClass += " ahead";
+          }
+          paceBadge.className = paceClass;
+          const signedDelta = delta > 0 ? `+${delta}%` : delta < 0 ? `−${Math.abs(delta)}%` : "on pace";
+          paceBadge.textContent = `Pace ${roundedPace}% (${signedDelta})`;
+          paceBadge.title = marker.title;
+        }
+
+        const sub = document.createElement("div");
+        sub.className = "limit-sub";
+
+        const leftSub = document.createElement("span");
+        const localStr = formatLocalTime(limit.resets_at);
+        const resetText = formatRelativeReset(limit.resets_at, limit.resets_in);
+        leftSub.textContent = localStr ? `${resetText} · ${localStr}` : resetText;
+
+        sub.appendChild(leftSub);
+        if (paceBadge) {
+          sub.appendChild(paceBadge);
+        }
+
+        row.append(top, barWrap, sub);
+        return row;
+      }
+
+      function createVerticalLimitColumn(limit, provider) {
+        const pct = Math.max(0, Math.min(100, Number(limit.percent_used) || 0));
+        const remaining = Math.max(0, 100 - pct);
+        const expectedPct = computeExpectedPace(limit.resets_at, limit.window_seconds);
+
+        const col = document.createElement("div");
+        col.className = "vbar-card";
+
+        const top = document.createElement("div");
+        top.className = "vbar-top";
+
+        const pctEl = document.createElement("span");
+        pctEl.className = "vbar-pct";
+        pctEl.textContent = formatPercent(pct);
+
+        const remEl = document.createElement("span");
+        remEl.className = "vbar-rem";
+        remEl.textContent = `${formatPercent(remaining)} left`;
+
+        top.append(pctEl, remEl);
+
+        const stage = document.createElement("div");
+        stage.className = "vbar-stage";
+
+        const track = document.createElement("div");
+        track.className = "vbar-track";
+        track.setAttribute("role", "progressbar");
+        track.setAttribute("aria-label", `${provider.name} ${limit.label}`);
+        track.setAttribute("aria-valuemin", "0");
+        track.setAttribute("aria-valuemax", "100");
+        track.setAttribute("aria-valuenow", String(Math.round(pct)));
+
+        const amberGuide = document.createElement("div");
+        amberGuide.className = "vbar-guide amber";
+        const redGuide = document.createElement("div");
+        redGuide.className = "vbar-guide red";
+
+        const fill = document.createElement("div");
+        fill.className = `vbar-fill ${barColorClass(pct, expectedPct)}`;
+        fill.style.height = `${pct}%`;
+
+        track.append(amberGuide, redGuide, fill);
+        stage.appendChild(track);
+
+        let paceBadge = null;
+        if (expectedPct !== null) {
+          const roundedPace = Math.round(expectedPct);
+          const delta = Math.round(pct - expectedPct);
+          const marker = document.createElement("div");
+          marker.className = "vbar-pace-marker";
+          marker.style.bottom = `${Math.max(1, Math.min(99, expectedPct))}%`;
+
+          const deltaWords = delta === 0
+            ? "right on pace"
+            : delta > 0
+              ? `${delta}% ahead of pace`
+              : `${Math.abs(delta)}% below pace`;
+          marker.title = `Expected linear pace: ${roundedPace}% elapsed (${deltaWords})`;
+          marker.setAttribute("aria-label", marker.title);
+          stage.appendChild(marker);
+
+          paceBadge = document.createElement("span");
+          let paceClass = "pace-tag";
+          if (delta <= -3) {
+            paceClass += " under";
+          } else if (delta >= 15) {
+            paceClass += " high";
+          } else if (delta >= 3) {
+            paceClass += " ahead";
+          }
+          paceBadge.className = paceClass;
+          const signedDelta = delta > 0 ? `+${delta}%` : delta < 0 ? `−${Math.abs(delta)}%` : "on pace";
+          paceBadge.textContent = `Pace ${roundedPace}% (${signedDelta})`;
+          paceBadge.title = marker.title;
+        }
+
+        const meta = document.createElement("div");
+        meta.className = "vbar-meta";
+
+        const tag = document.createElement("span");
+        tag.className = `provider-tag ${providerTagClass(provider.id)}`;
+        tag.textContent = provider.name;
+        meta.appendChild(tag);
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "vbar-name";
+        nameEl.textContent = limit.label || "Session";
+        meta.appendChild(nameEl);
+
+        const resetEl = document.createElement("span");
+        resetEl.className = "vbar-reset";
+        const localStr = formatLocalTime(limit.resets_at);
+        const resetText = formatRelativeReset(limit.resets_at, limit.resets_in);
+        resetEl.textContent = localStr ? `${resetText} · ${localStr}` : resetText;
+        meta.appendChild(resetEl);
+
+        if (paceBadge) {
+          meta.appendChild(paceBadge);
+        }
+
+        col.append(top, stage, meta);
+        return col;
+      }
+
+      function activeProviders(data) {
+        const list = Array.isArray(data && data.providers) ? data.providers : [];
+        return list.filter((p) => p && p.status !== "not_installed");
+      }
+
+      function renderUsageSections(data) {
+        const detected = activeProviders(data);
+        providerStatusesEl.replaceChildren();
+
+        if (detected.length === 0) {
+          const badge = document.createElement("span");
+          badge.className = "badge loading";
+          badge.textContent = "No providers detected";
+          providerStatusesEl.appendChild(badge);
+
+          const setup = document.createElement("div");
+          setup.className = "setup-box";
+          setup.innerHTML =
+            "<strong>No AI usage CLIs detected yet.</strong> Install one of the supported tools and refresh:<br>" +
+            "• Claude Code: <code>uv tool install ccusage</code><br>" +
+            "• Google Antigravity: <code>agy</code> (v1.5.22+)<br>" +
+            "• OpenAI Codex: <code>codex-status-json</code><br>" +
+            "• Any other tool: copy <code>config.example.json</code> to <code>config.json</code>.";
+          weeklyBody.replaceChildren(setup);
+
+          const empty = document.createElement("p");
+          empty.className = "empty-note";
+          empty.textContent = "No 5-hour usage windows reported.";
+          fiveHourBody.replaceChildren(empty);
+          return;
+        }
+
+        const weeklyNodes = [];
+        const fiveHourNodes = [];
+
+        for (const provider of detected) {
+          const badge = document.createElement("span");
+          if (provider.status === "ok") {
+            const hasLimits = Array.isArray(provider.limits) && provider.limits.length > 0;
+            badge.className = "badge";
+            badge.textContent = hasLimits ? `${provider.name}: OK` : `${provider.name}: Raw`;
+          } else {
+            badge.className = "badge error";
+            badge.textContent = `${provider.name}: Error`;
+          }
+          providerStatusesEl.appendChild(badge);
+
+          if (provider.status !== "ok") {
+            const box = document.createElement("div");
+            box.className = "error-box";
+            box.textContent = `${provider.name}: ${provider.error || "Unable to fetch usage data."}`;
+            weeklyNodes.push(box);
+            continue;
+          }
+
+          const limits = Array.isArray(provider.limits) ? provider.limits : [];
+          if (limits.length === 0 && provider.raw) {
+            const note = document.createElement("p");
+            note.className = "empty-note";
+            note.textContent = `Could not parse ${provider.name} limits; showing raw CLI output:`;
+            const pre = document.createElement("pre");
+            pre.className = "raw-output";
+            pre.textContent = provider.raw;
+            weeklyNodes.push(note, pre);
+            continue;
+          }
+
+          for (const limit of limits) {
+            if (limit.window === "weekly") {
+              weeklyNodes.push(createLimitRow(limit, provider));
+            } else {
+              fiveHourNodes.push(createVerticalLimitColumn(limit, provider));
+            }
+          }
+        }
+
+        if (weeklyNodes.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "empty-note";
+          empty.textContent = "No weekly usage limits reported.";
+          weeklyNodes.push(empty);
+        }
+
+        if (fiveHourNodes.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "empty-note";
+          empty.textContent = "No 5-hour usage limits reported.";
+          fiveHourNodes.push(empty);
+        }
+
+        weeklyBody.replaceChildren(...weeklyNodes);
+        fiveHourBody.replaceChildren(...fiveHourNodes);
+      }
+
+      function svgEl(tag, attrs = {}) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, String(v));
+        }
+        return el;
+      }
+
+      function getWeekStartDate(dt) {
+        const d = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+        const day = d.getDay();
+        const diffToMonday = day === 0 ? -6 : 1 - day;
+        d.setDate(d.getDate() + diffToMonday);
+        return d;
+      }
+
+      function toLocalDateKey(dt) {
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, "0");
+        const d = String(dt.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+
+      function toWeekStartKey(dt) {
+        return toLocalDateKey(getWeekStartDate(dt));
+      }
+
+      function formatShortRowLabel(seriesName) {
+        if (seriesName === "Combined") return "Combined";
+        if (seriesName.startsWith("Claude Code · ")) {
+          const rest = seriesName.slice("Claude Code · ".length);
+          return /^all models$/i.test(rest) ? "Claude Code" : `Claude · ${rest}`;
+        }
+        if (seriesName.startsWith("Antigravity · ")) {
+          const rest = seriesName.slice("Antigravity · ".length);
+          return rest.replace(/\s*models$/i, "").trim() || rest;
+        }
+        if (seriesName.startsWith("OpenAI Codex · ")) {
+          const rest = seriesName.slice("OpenAI Codex · ".length);
+          return /^codex$/i.test(rest) ? "Codex" : `Codex · ${rest}`;
+        }
+        return seriesName.length > 16 ? `${seriesName.slice(0, 15)}…` : seriesName;
+      }
+
+      function weeklyHeatLevel(pct) {
+        if (typeof pct !== "number" || Number.isNaN(pct) || pct <= 0) return 0;
+        if (pct >= 75) return 4;
+        if (pct >= 50) return 3;
+        if (pct >= 25) return 2;
+        return 1;
+      }
+
+      function buildWeeklyMap(historyObj, currentData) {
+        const byWeek = new Map();
+
+        function recordMax(weekKey, seriesName, value) {
+          if (typeof value !== "number" || Number.isNaN(value)) return;
+          if (!byWeek.has(weekKey)) byWeek.set(weekKey, {});
+          const bucket = byWeek.get(weekKey);
+          const prev = bucket[seriesName];
+          bucket[seriesName] = prev === undefined ? value : Math.max(prev, value);
+        }
+
+        if (historyObj && historyObj.weekly && typeof historyObj.weekly === "object") {
+          for (const [weekKey, vals] of Object.entries(historyObj.weekly)) {
+            if (!vals || typeof vals !== "object") continue;
+            for (const [seriesName, val] of Object.entries(vals)) {
+              recordMax(weekKey, seriesName, val);
+            }
+          }
+        }
+
+        const points = Array.isArray(historyObj && historyObj.points) ? historyObj.points : [];
+        for (const pt of points) {
+          const tMs = Date.parse(pt && pt.t);
+          if (Number.isNaN(tMs)) continue;
+          const weekKey = toWeekStartKey(new Date(tMs));
+          if (pt.weekly && typeof pt.weekly === "object") {
+            for (const [seriesName, val] of Object.entries(pt.weekly)) {
+              recordMax(weekKey, seriesName, val);
+            }
+          }
+        }
+
+        if (currentData) {
+          const currentWeekKey = toWeekStartKey(new Date());
+          for (const provider of activeProviders(currentData)) {
+            if (provider.status !== "ok") continue;
+            for (const limit of provider.limits || []) {
+              if (limit.window === "weekly") {
+                recordMax(
+                  currentWeekKey,
+                  `${provider.name} · ${limit.label || "All models"}`,
+                  Number(limit.percent_used)
+                );
+              }
+            }
+          }
+        }
+
+        return byWeek;
+      }
+
+      function renderCombinedUtilisation(data) {
+        if (!data) return;
+        const weeklyLimits = [];
+        for (const provider of activeProviders(data)) {
+          if (provider.status !== "ok") continue;
+          for (const limit of provider.limits || []) {
+            if (limit.window === "weekly") {
+              weeklyLimits.push(limit);
+            }
+          }
+        }
+
+        if (weeklyLimits.length === 0) {
+          combinedFiguresEl.textContent = "No active weekly pools";
+          combinedFillEl.style.width = "0%";
+          combinedFillEl.style.background = HEAT_COLORS[0];
+          combinedTrackEl.setAttribute("aria-valuenow", "0");
+          return;
+        }
+
+        const totalPct = weeklyLimits.reduce((sum, item) => sum + (Number(item.percent_used) || 0), 0);
+        const combinedPct = totalPct / weeklyLimits.length;
+        const remainingPct = Math.max(0, 100 - combinedPct);
+        const poolWord = weeklyLimits.length === 1 ? "pool" : "pools";
+
+        combinedFiguresEl.textContent = `${formatPercent(combinedPct)} used (${formatPercent(remainingPct)} left across ${weeklyLimits.length} weekly ${poolWord})`;
+        combinedFillEl.style.width = `${Math.max(0, Math.min(100, combinedPct))}%`;
+        combinedFillEl.style.background = HEAT_COLORS[weeklyHeatLevel(combinedPct)];
+        combinedTrackEl.setAttribute("aria-valuenow", String(Math.round(combinedPct)));
+      }
+
+      function formatWeekRange(mondayDt) {
+        const sundayDt = new Date(mondayDt);
+        sundayDt.setDate(mondayDt.getDate() + 6);
+        const startStr = mondayDt.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+        const endStr = sundayDt.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+        return `Week of ${startStr} – ${endStr}`;
+      }
+
+      function hideHeatmapTooltip() {
+        heatmapTooltipEl.classList.remove("visible");
+      }
+
+      function showHeatmapTooltip(event, mondayDt, rowName, rowPct, weekModels) {
+        heatmapTooltipEl.replaceChildren();
+
+        const title = document.createElement("div");
+        title.className = "tooltip-time";
+        title.textContent = formatWeekRange(mondayDt);
+        heatmapTooltipEl.appendChild(title);
+
+        if (!weekModels || Object.keys(weekModels).length === 0) {
+          const empty = document.createElement("div");
+          empty.style.color = "#8ea0ba";
+          empty.textContent = `${formatShortRowLabel(rowName)}: No recorded usage`;
+          heatmapTooltipEl.appendChild(empty);
+        } else {
+          const highlight = document.createElement("div");
+          highlight.style.marginBottom = "5px";
+          highlight.style.color = "#7dd3fc";
+          highlight.style.fontWeight = "600";
+          highlight.textContent = rowPct !== null
+            ? `${formatShortRowLabel(rowName)}: ${formatPercent(rowPct)} peak`
+            : `${formatShortRowLabel(rowName)}: 0%`;
+          heatmapTooltipEl.appendChild(highlight);
+
+          for (const [name, val] of Object.entries(weekModels)) {
+            const row = document.createElement("div");
+            row.className = "tooltip-row";
+            const left = document.createElement("span");
+            left.style.color = "#cbd5e1";
+            left.textContent = name;
+            const right = document.createElement("strong");
+            right.textContent = formatPercent(val);
+            row.append(left, right);
+            heatmapTooltipEl.appendChild(row);
+          }
+        }
+
+        heatmapTooltipEl.classList.add("visible");
+        const tipW = heatmapTooltipEl.offsetWidth || 210;
+        const tipH = heatmapTooltipEl.offsetHeight || 85;
+        const margin = 12;
+        const x = event.clientX + tipW + margin > window.innerWidth
+          ? Math.max(8, event.clientX - tipW - margin)
+          : event.clientX + margin;
+        const y = event.clientY - tipH - margin < 8
+          ? event.clientY + margin
+          : event.clientY - tipH - margin;
+        heatmapTooltipEl.style.left = `${x}px`;
+        heatmapTooltipEl.style.top = `${y}px`;
+      }
+
+      function renderCharts() {
+        renderCombinedUtilisation(latestData);
+
+        const byWeek = buildWeeklyMap(latestHistory, latestData);
+        const currentMonday = getWeekStartDate(new Date());
+        const currentWeekKey = toLocalDateKey(currentMonday);
+
+        const modelNames = [];
+        for (const weekVals of byWeek.values()) {
+          for (const name of Object.keys(weekVals)) {
+            if (!modelNames.includes(name)) {
+              modelNames.push(name);
+            }
+          }
+        }
+        const rows = ["Combined", ...modelNames];
+
+        const weeks = 52;
+        const weekColumns = [];
+        for (let i = weeks - 1; i >= 0; i--) {
+          const mondayDt = new Date(currentMonday);
+          mondayDt.setDate(currentMonday.getDate() - i * 7);
+          const key = toLocalDateKey(mondayDt);
+          const models = byWeek.get(key) || null;
+          let combinedPct = null;
+          if (models) {
+            const vals = Object.values(models).filter((v) => typeof v === "number");
+            if (vals.length > 0) {
+              combinedPct = vals.reduce((a, b) => a + b, 0) / vals.length;
+            }
+          }
+          weekColumns.push({ mondayDt, key, models, combinedPct });
+        }
+
+        let activeWeeksCount = 0;
+        for (const col of weekColumns) {
+          if (col.combinedPct !== null && col.combinedPct > 0) activeWeeksCount++;
+        }
+        activeWeeksPill.innerHTML = `Active weeks: <strong>${activeWeeksCount}</strong>`;
+
+        const thisWeekCol = weekColumns.find((c) => c.key === currentWeekKey);
+        if (thisWeekCol && thisWeekCol.combinedPct !== null) {
+          thisWeekPill.innerHTML = `This week: <strong>${formatPercent(thisWeekCol.combinedPct)}</strong>`;
+        } else {
+          thisWeekPill.innerHTML = `This week: <strong>—</strong>`;
+        }
+
+        const cell = 12;
+        const gap = 3;
+        const step = cell + gap;
+        const padL = 96;
+        const padT = 20;
+        const padR = 6;
+        const padB = 4;
+        const W = padL + weeks * step + padR;
+        const H = padT + rows.length * step + padB;
+
+        const svg = svgEl("svg", {
+          class: "heatmap-svg",
+          viewBox: `0 0 ${W} ${H}`,
+          role: "img",
+          "aria-label": "52-week AI usage heatmap across Combined and individual models",
+        });
+
+        rows.forEach((rowName, rowIdx) => {
+          const text = svgEl("text", {
+            x: padL - 8,
+            y: padT + rowIdx * step + cell - 2,
+            "text-anchor": "end",
+            fill: rowIdx === 0 ? "#e6edf7" : "#8ea0ba",
+            "font-weight": rowIdx === 0 ? "600" : "400",
+            "font-size": 10,
+          });
+          text.textContent = formatShortRowLabel(rowName);
+          svg.appendChild(text);
+        });
+
+        let lastLabeledMonth = -1;
+        weekColumns.forEach((col, colIdx) => {
+          const month = col.mondayDt.getMonth();
+          if (month !== lastLabeledMonth) {
+            lastLabeledMonth = month;
+            const monthText = svgEl("text", {
+              x: padL + colIdx * step,
+              y: 12,
+              fill: "#8ea0ba",
+              "font-size": 10,
+            });
+            monthText.textContent = col.mondayDt.toLocaleDateString(undefined, { month: "short" });
+            svg.appendChild(monthText);
+          }
+
+          rows.forEach((rowName, rowIdx) => {
+            const pct = rowIdx === 0
+              ? col.combinedPct
+              : (col.models && typeof col.models[rowName] === "number" ? col.models[rowName] : null);
+            const level = weeklyHeatLevel(pct);
+
+            const rect = svgEl("rect", {
+              class: "heatmap-cell",
+              x: padL + colIdx * step,
+              y: padT + rowIdx * step,
+              width: cell,
+              height: cell,
+              rx: 2.5,
+              ry: 2.5,
+              fill: HEAT_COLORS[level],
+              stroke: col.key === currentWeekKey
+                ? "rgba(248, 250, 252, 0.22)"
+                : "rgba(255, 255, 255, 0.04)",
+              "stroke-width": 1,
+            });
+
+            rect.addEventListener("mouseenter", (e) =>
+              showHeatmapTooltip(e, col.mondayDt, rowName, pct, col.models)
+            );
+            rect.addEventListener("mousemove", (e) =>
+              showHeatmapTooltip(e, col.mondayDt, rowName, pct, col.models)
+            );
+            rect.addEventListener("mouseleave", hideHeatmapTooltip);
+            rect.addEventListener("click", (e) =>
+              showHeatmapTooltip(e, col.mondayDt, rowName, pct, col.models)
+            );
+
+            svg.appendChild(rect);
+          });
+        });
+
+        heatmapStageEl.replaceChildren(svg);
+        if (!hasScrolledHeatmap) {
+          heatmapScrollEl.scrollLeft = heatmapScrollEl.scrollWidth;
+          hasScrolledHeatmap = true;
+        }
+      }
+
+      function updateFreshness() {
+        if (!latestData || !latestData.updated) return;
+        const updatedMs = Date.parse(latestData.updated);
+        if (Number.isNaN(updatedMs)) {
+          lastUpdatedEl.textContent = "Last updated: unknown";
+          return;
+        }
+
+        const ageMs = Math.max(0, Date.now() - updatedMs);
+        const ageMinutes = Math.floor(ageMs / 60_000);
+        if (ageMinutes === 0) {
+          lastUpdatedEl.textContent = "Last updated <1 min ago";
+        } else if (ageMinutes === 1) {
+          lastUpdatedEl.textContent = "Last updated 1 min ago";
+        } else {
+          lastUpdatedEl.textContent = `Last updated ${ageMinutes} min ago`;
+        }
+        lastUpdatedEl.title = new Date(updatedMs).toLocaleString();
+
+        if (ageMs > STALE_MINUTES * 60_000) {
+          statusDot.className = "status-dot stale";
+          staleBanner.textContent = `Stale data warning: usage data is ${ageMinutes} minutes old (threshold: ${STALE_MINUTES} min). Check that server.py is running.`;
+          staleBanner.classList.add("visible");
+        } else {
+          statusDot.className = "status-dot";
+          staleBanner.classList.remove("visible");
+        }
+      }
+
+      function renderAll(data) {
+        latestData = data;
+        updateFreshness();
+        renderUsageSections(data);
+      }
+
+      async function fetchUsage() {
+        clearTimeout(pollTimer);
+        let nextDelay = POLL_INTERVAL_MS;
+
+        try {
+          const [usageRes, historyRes] = await Promise.all([
+            fetch("/data/usage.json", { cache: "no-store" }),
+            fetch("/data/history.json", { cache: "no-store" }).catch(() => null),
+          ]);
+
+          if (historyRes && historyRes.ok) {
+            try {
+              const histJson = await historyRes.json();
+              if (histJson && typeof histJson === "object") {
+                latestHistory = {
+                  points: Array.isArray(histJson.points) ? histJson.points : [],
+                  weekly: histJson.weekly && typeof histJson.weekly === "object" ? histJson.weekly : {},
+                };
+              }
+            } catch (_) {
+              // Keep previous history data if malformed
+            }
+          }
+
+          if (usageRes.status === 503) {
+            lastUpdatedEl.textContent = "Collecting initial snapshot…";
+            nextDelay = INITIAL_RETRY_MS;
+          } else if (!usageRes.ok) {
+            throw new Error(`HTTP ${usageRes.status}`);
+          } else {
+            const data = await usageRes.json();
+            fetchBanner.classList.remove("visible");
+            renderAll(data);
+            renderCharts();
+          }
+        } catch (err) {
+          statusDot.className = "status-dot error";
+          fetchBanner.textContent = `Could not load /data/usage.json (${err.message}). Retrying in 60s.`;
+          fetchBanner.classList.add("visible");
+        }
+
+        pollTimer = setTimeout(fetchUsage, nextDelay);
+      }
+
+      document.addEventListener("click", (e) => {
+        if (!e.target || !e.target.classList || !e.target.classList.contains("heatmap-cell")) {
+          hideHeatmapTooltip();
+        }
+      });
+
+      fetchUsage();
+      setInterval(() => {
+        if (latestData) {
+          updateFreshness();
+          renderUsageSections(latestData);
+        }
+        renderCharts();
+      }, 30_000);
+    })();
+  </script>
+</body>
+</html>
