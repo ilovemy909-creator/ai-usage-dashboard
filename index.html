@@ -779,11 +779,24 @@
     }
 
     body.compact .container {
-      max-width: 660px;
+      max-width: 628px;
+      min-height: calc(100vh - 64px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    body.compact h1 {
+      font-size: 1rem;
     }
 
     .gauge {
-      width: 190px;
+      width: 200px;
+      padding: 12px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
       text-align: center;
       font-variant-numeric: tabular-nums;
     }
