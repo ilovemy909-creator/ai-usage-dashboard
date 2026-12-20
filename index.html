@@ -779,11 +779,11 @@
     }
 
     body.compact .container {
-      max-width: 560px;
+      max-width: 660px;
     }
 
     .gauge {
-      width: 158px;
+      width: 190px;
       text-align: center;
       font-variant-numeric: tabular-nums;
     }
@@ -797,11 +797,6 @@
     .gauge-name {
       font-size: 0.92rem;
       font-weight: 600;
-    }
-
-    .gauge-week {
-      font-size: 0.8rem;
-      color: var(--muted);
     }
 
     .compact-view .error-box,
@@ -1378,11 +1373,12 @@
         clip.appendChild(svgEl("circle", { cx: 80, cy: 80, r: inner }));
 
         const ring = { cx: 80, cy: 80, r: radius, fill: "none", "stroke-width": 6 };
-        svg.append(title, clip, svgEl("circle", { ...ring, stroke: "var(--surface-subtle)" }));
+        svg.append(title, clip, svgEl("circle", { ...ring, stroke: "#2a3750" }));
         if (week.pct > 0) {
           svg.appendChild(svgEl("circle", {
             ...ring,
             stroke: week.color,
+            "stroke-linecap": "round",
             "stroke-dasharray": `${(week.pct / 100) * length} ${length}`,
             transform: "rotate(-90 80 80)",
           }));
@@ -1413,32 +1409,36 @@
           svg.appendChild(svgEl("line", {
             x1: 80 - inner, y1: y, x2: 80 + inner, y2: y,
             stroke: "#f8fafc",
-            "stroke-width": 2,
+            "stroke-width": 1.5,
+            "stroke-opacity": 0.4,
             "clip-path": `url(#${clipId})`,
           }));
         }
 
-        const text = svgEl("text", {
-          x: 80, y: 85,
-          "text-anchor": "middle",
-          fill: "#f8fafc",
-          stroke: "#0b0f17",
-          "stroke-width": 3,
-          "paint-order": "stroke",
-          "font-size": 16,
-          "font-weight": 650,
-        });
-        text.textContent = pair.short ? `5h ${formatPercent(short.pct)}` : "No 5h";
-        svg.appendChild(text);
+        function centreText(y, size, weight, content) {
+          const text = svgEl("text", {
+            x: 80, y,
+            "text-anchor": "middle",
+            fill: "#f8fafc",
+            stroke: "#0b0f17",
+            "stroke-width": 3,
+            "paint-order": "stroke",
+            "font-size": size,
+            "font-weight": weight,
+          });
+          text.textContent = content;
+          svg.appendChild(text);
+        }
+
+        centreText(78, 30, 700, pair.weekly ? formatPercent(week.pct) : "—");
+        centreText(94, 11, 400, "week");
+        centreText(114, 14, 600, pair.short ? `5h ${formatPercent(short.pct)}` : "No 5h");
 
         const nameEl = document.createElement("div");
         nameEl.className = "gauge-name";
         nameEl.textContent = name;
-        const weekEl = document.createElement("div");
-        weekEl.className = "gauge-week";
-        weekEl.textContent = pair.weekly ? `Week ${formatPercent(week.pct)}` : "No weekly";
 
-        gauge.append(svg, nameEl, weekEl);
+        gauge.append(svg, nameEl);
         return gauge;
       }
 
