@@ -778,21 +778,48 @@
       display: none;
     }
 
+    body.compact {
+      padding: 8px;
+    }
+
     body.compact .container {
-      max-width: 628px;
-      min-height: calc(100vh - 64px);
+      max-width: 400px;
+      min-height: calc(100vh - 16px);
       display: flex;
       flex-direction: column;
       justify-content: center;
     }
 
-    body.compact h1 {
-      font-size: 1rem;
+    body.compact h1,
+    body.compact .status-dot,
+    body.compact #last-updated,
+    body.compact .banner {
+      display: none;
+    }
+
+    body.compact header {
+      justify-content: flex-end;
+      margin-bottom: 4px;
+    }
+
+    body.compact .view-toggle {
+      padding: 0 7px;
+      color: var(--muted);
+      background: transparent;
+    }
+
+    body.compact .compact-view {
+      gap: 8px;
+    }
+
+    /* Out-of-date or unreachable data dims the gauges instead of adding text */
+    body.compact:has(.banner.visible) .compact-view {
+      opacity: 0.4;
     }
 
     .gauge {
-      width: 200px;
-      padding: 12px 10px;
+      width: 124px;
+      padding: 8px 6px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
@@ -808,11 +835,10 @@
     }
 
     .gauge-name {
-      font-size: 0.92rem;
+      font-size: 0.76rem;
       font-weight: 600;
     }
 
-    .compact-view .error-box,
     .compact-view .empty-note {
       flex-basis: 100%;
     }
@@ -1366,13 +1392,15 @@
         return { pct, pace, color: `var(--${barColorClass(pct, pace)})` };
       }
 
-      function createGauge(pair, name, providerName, index) {
+      function createGauge(pair, name, providerName, index, problem = null) {
         const week = limitState(pair.weekly);
         const short = limitState(pair.short);
         const radius = 73;
         const inner = 66;
         const length = 2 * Math.PI * radius;
-        const summary = `${providerName} · ${name}\n${describeLimit("Week", pair.weekly)}\n${describeLimit("5 hour", pair.short)}`;
+        const summary = problem
+          ? `${providerName}: ${problem}`
+          : `${providerName} · ${name}\n${describeLimit("Week", pair.weekly)}\n${describeLimit("5 hour", pair.short)}`;
 
         const gauge = document.createElement("div");
         gauge.className = "gauge";
@@ -1386,7 +1414,7 @@
         clip.appendChild(svgEl("circle", { cx: 80, cy: 80, r: inner }));
 
         const ring = { cx: 80, cy: 80, r: radius, fill: "none", "stroke-width": 6 };
-        svg.append(title, clip, svgEl("circle", { ...ring, stroke: "#2a3750" }));
+        svg.append(title, clip, svgEl("circle", { ...ring, stroke: problem ? "var(--red)" : "#2a3750" }));
         if (week.pct > 0) {
           svg.appendChild(svgEl("circle", {
             ...ring,
@@ -1443,9 +1471,8 @@
           svg.appendChild(text);
         }
 
-        centreText(78, 30, 700, pair.weekly ? formatPercent(week.pct) : "—");
-        centreText(94, 11, 400, "week");
-        centreText(114, 14, 600, pair.short ? `5h ${formatPercent(short.pct)}` : "No 5h");
+        const weekText = pair.weekly ? `${Math.round(week.pct)}%` : "—";
+        centreText(93, 38, 700, problem ? "!" : weekText);
 
         const nameEl = document.createElement("div");
         nameEl.className = "gauge-name";
@@ -1461,12 +1488,11 @@
         for (const provider of activeProviders(data)) {
           const limits = Array.isArray(provider.limits) ? provider.limits : [];
           if (provider.status !== "ok" || (limits.length === 0 && provider.raw)) {
-            const box = document.createElement("div");
-            box.className = "error-box";
-            box.textContent = provider.status !== "ok"
-              ? `${provider.name}: ${provider.error || "Unable to fetch usage data."}`
-              : `${provider.name}: could not parse limits. Switch to the full view for raw output.`;
-            nodes.push(box);
+            const problem = provider.status !== "ok"
+              ? provider.error || "Unable to fetch usage data."
+              : "Could not parse limits. See the full view.";
+            const none = { weekly: null, short: null };
+            nodes.push(createGauge(none, provider.name, provider.name, index++, problem));
             continue;
           }
           const pairs = pairLimits(limits);
@@ -1485,8 +1511,9 @@
 
       function setView(compact) {
         document.body.classList.toggle("compact", compact);
-        viewToggleEl.textContent = compact ? "Full" : "Compact";
+        viewToggleEl.textContent = compact ? "⤢" : "Compact";
         viewToggleEl.title = compact ? "Show the full dashboard" : "Show the compact view";
+        viewToggleEl.setAttribute("aria-label", viewToggleEl.title);
       }
 
       function svgEl(tag, attrs = {}) {
