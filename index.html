@@ -746,21 +746,6 @@
       line-height: 1.5;
     }
 
-    .view-toggle {
-      font: inherit;
-      font-size: 0.82rem;
-      color: var(--text);
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 3px 12px;
-      cursor: pointer;
-    }
-
-    .view-toggle:hover {
-      border-color: var(--muted);
-    }
-
     .compact-view {
       display: none;
       flex-wrap: wrap;
@@ -790,22 +775,9 @@
       justify-content: center;
     }
 
-    body.compact h1,
-    body.compact .status-dot,
-    body.compact #last-updated,
+    body.compact header,
     body.compact .banner {
       display: none;
-    }
-
-    body.compact header {
-      justify-content: flex-end;
-      margin-bottom: 4px;
-    }
-
-    body.compact .view-toggle {
-      padding: 0 7px;
-      color: var(--muted);
-      background: transparent;
     }
 
     body.compact .compact-view {
@@ -858,7 +830,6 @@
       <div class="meta">
         <span id="status-dot" class="status-dot"></span>
         <span id="last-updated">Loading…</span>
-        <button type="button" id="view-toggle" class="view-toggle">Compact</button>
       </div>
     </header>
 
@@ -975,8 +946,6 @@
       const heatmapTooltipEl = document.getElementById("heatmap-tooltip");
 
       const compactViewEl = document.getElementById("compact-view");
-      const viewToggleEl = document.getElementById("view-toggle");
-      const VIEW_KEY = "dashboard-view";
 
       let latestData = null;
       let latestHistory = { points: [], weekly: {} };
@@ -1509,13 +1478,6 @@
         compactViewEl.replaceChildren(...nodes);
       }
 
-      function setView(compact) {
-        document.body.classList.toggle("compact", compact);
-        viewToggleEl.textContent = compact ? "⤢" : "Compact";
-        viewToggleEl.title = compact ? "Show the full dashboard" : "Show the compact view";
-        viewToggleEl.setAttribute("aria-label", viewToggleEl.title);
-      }
-
       function svgEl(tag, attrs = {}) {
         const el = document.createElementNS(SVG_NS, tag);
         for (const [k, v] of Object.entries(attrs)) {
@@ -1933,28 +1895,9 @@
         }
       });
 
-      // ?view=compact or ?view=full overrides the remembered choice.
-      let savedView = null;
-      try {
-        savedView = localStorage.getItem(VIEW_KEY);
-      } catch (_) {
-        // Storage can be blocked; fall back to the full view
-      }
-      setView((new URLSearchParams(location.search).get("view") || savedView) === "compact");
-
-      viewToggleEl.addEventListener("click", () => {
-        const compact = !document.body.classList.contains("compact");
-        setView(compact);
-        try {
-          localStorage.setItem(VIEW_KEY, compact ? "compact" : "full");
-        } catch (_) {
-          // Not remembered, but the toggle still works
-        }
-        if (!compact) {
-          // The heatmap could not scroll to the latest week while hidden
-          heatmapScrollEl.scrollLeft = heatmapScrollEl.scrollWidth;
-        }
-      });
+      // The tray pop-up loads the page with ?view=compact
+      const isCompact = new URLSearchParams(location.search).get("view") === "compact";
+      document.body.classList.toggle("compact", isCompact);
 
       fetchUsage();
       setInterval(() => {
