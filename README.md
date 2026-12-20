@@ -15,6 +15,9 @@ A lightweight, zero-dependency local web dashboard that tracks your subscription
   - **Weekly Activity & Combined Utilisation** (bottom): blue heatmap-matched combined weekly bar and a 52-week blue heatmap (`Combined` + each model) with hover tooltips.
 - **Auto-detect & extensible:** Automatically detects whichever supported CLIs are installed and skips missing ones cleanly. Add any other AI tool via `config.json`.
 
+- **Compact view:** `?view=compact` shows one gauge per model (weekly ring, 5-hour fill).
+- **Optional tray icon:** opens the compact view from the Windows tray (macOS experimental). See [tray/README.md](tray/README.md); it has its own dependencies.
+
 ## Quick Start
 
 ```bash

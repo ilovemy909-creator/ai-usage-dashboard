@@ -16,3 +16,10 @@ On macOS use `python3`, `.venv/bin/pip` and `.venv/bin/python`.
 - The compact view has no window frame: drag it to move it, left click or Esc to hide it, right click for a menu.
 - Tick **Keep on top** to keep it above other windows.
 - Use `--url` if the dashboard is not on `http://localhost:8080`.
+
+## Start with Windows
+
+Press `Win + R`, run `shell:startup`, and add a shortcut there to
+`.venv\Scripts\pythonw.exe` with `tray.py` as its argument and this folder as
+**Start in**. If the dashboard runs in WSL, copy this `tray` folder to a normal
+Windows folder first.
