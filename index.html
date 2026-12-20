@@ -746,6 +746,69 @@
       line-height: 1.5;
     }
 
+    .view-toggle {
+      font: inherit;
+      font-size: 0.82rem;
+      color: var(--text);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 12px;
+      cursor: pointer;
+    }
+
+    .view-toggle:hover {
+      border-color: var(--muted);
+    }
+
+    .compact-view {
+      display: none;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    body.compact .compact-view {
+      display: flex;
+    }
+
+    body.compact .stack,
+    body.compact .pace-legend,
+    body.compact footer {
+      display: none;
+    }
+
+    body.compact .container {
+      max-width: 560px;
+    }
+
+    .gauge {
+      width: 158px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .gauge svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .gauge-name {
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .gauge-week {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .compact-view .error-box,
+    .compact-view .empty-note {
+      flex-basis: 100%;
+    }
+
     footer {
       margin-top: 22px;
       font-size: 0.8rem;
@@ -761,6 +824,7 @@
       <div class="meta">
         <span id="status-dot" class="status-dot"></span>
         <span id="last-updated">Loading…</span>
+        <button type="button" id="view-toggle" class="view-toggle">Compact</button>
       </div>
     </header>
 
@@ -771,6 +835,10 @@
 
     <div id="stale-banner" class="banner" role="alert"></div>
     <div id="fetch-banner" class="banner error" role="alert"></div>
+
+    <div id="compact-view" class="compact-view">
+      <p class="empty-note">Waiting for first snapshot…</p>
+    </div>
 
     <main class="stack">
       <section class="card primary-card" aria-labelledby="weekly-heading">
@@ -871,6 +939,10 @@
       const heatmapScrollEl = document.getElementById("heatmap-scroll");
       const heatmapStageEl = document.getElementById("heatmap-stage");
       const heatmapTooltipEl = document.getElementById("heatmap-tooltip");
+
+      const compactViewEl = document.getElementById("compact-view");
+      const viewToggleEl = document.getElementById("view-toggle");
+      const VIEW_KEY = "dashboard-view";
 
       let latestData = null;
       let latestHistory = { points: [], weekly: {} };
@@ -1248,6 +1320,162 @@
         fiveHourBody.replaceChildren(...fiveHourNodes);
       }
 
+      // Pair each weekly limit with its 5-hour limit: by label first, then the
+      // leftovers if a provider has exactly one of each still unmatched
+      // (Claude reports "All models" weekly and "Session" 5h).
+      function pairLimits(limits) {
+        const weekly = limits.filter((l) => l.window === "weekly");
+        const short = limits.filter((l) => l.window !== "weekly");
+        const pairs = weekly.map((w) => {
+          const i = short.findIndex((s) => s.label === w.label);
+          return { weekly: w, short: i >= 0 ? short.splice(i, 1)[0] : null };
+        });
+        const unpaired = pairs.filter((p) => !p.short);
+        const main = unpaired.find((p) => /^all models$/i.test(p.weekly.label || ""))
+          || (unpaired.length === 1 ? unpaired[0] : null);
+        if (main && short.length === 1 && /^(session|all models)$/i.test(short[0].label || "Session")) {
+          main.short = short.pop();
+        }
+        return pairs.concat(short.map((s) => ({ weekly: null, short: s })));
+      }
+
+      function gaugeName(pair, provider, pairCount) {
+        if (pairCount === 1) return provider.name;
+        const label = (pair.weekly || pair.short).label || "All models";
+        return /^all models$/i.test(label) ? provider.name : label.replace(/\s*models$/i, "").trim() || label;
+      }
+
+      function describeLimit(title, limit) {
+        if (!limit) return `${title}: not reported`;
+        const reset = formatRelativeReset(limit.resets_at, limit.resets_in);
+        const local = formatLocalTime(limit.resets_at);
+        return `${title}: ${formatPercent(limit.percent_used)} used · ${reset}${local ? ` (${local})` : ""}`;
+      }
+
+      function limitState(limit) {
+        const pct = Math.max(0, Math.min(100, Number(limit && limit.percent_used) || 0));
+        const pace = limit ? computeExpectedPace(limit.resets_at, limit.window_seconds) : null;
+        return { pct, pace, color: `var(--${barColorClass(pct, pace)})` };
+      }
+
+      function createGauge(pair, name, providerName, index) {
+        const week = limitState(pair.weekly);
+        const short = limitState(pair.short);
+        const radius = 70;
+        const inner = 58;
+        const length = 2 * Math.PI * radius;
+        const summary = `${providerName} · ${name}\n${describeLimit("Week", pair.weekly)}\n${describeLimit("5 hour", pair.short)}`;
+
+        const gauge = document.createElement("div");
+        gauge.className = "gauge";
+
+        const svg = svgEl("svg", { viewBox: "0 0 160 160", role: "img", "aria-label": summary });
+        const title = svgEl("title");
+        title.textContent = summary;
+
+        const clipId = `gauge-clip-${index}`;
+        const clip = svgEl("clipPath", { id: clipId });
+        clip.appendChild(svgEl("circle", { cx: 80, cy: 80, r: inner }));
+
+        const ring = { cx: 80, cy: 80, r: radius, fill: "none", "stroke-width": 14 };
+        svg.append(title, clip, svgEl("circle", { ...ring, stroke: "var(--surface-subtle)" }));
+        if (week.pct > 0) {
+          svg.appendChild(svgEl("circle", {
+            ...ring,
+            stroke: week.color,
+            "stroke-dasharray": `${(week.pct / 100) * length} ${length}`,
+            transform: "rotate(-90 80 80)",
+          }));
+        }
+
+        svg.appendChild(svgEl("circle", { cx: 80, cy: 80, r: inner, fill: "var(--surface-subtle)" }));
+        const level = 80 + inner - (short.pct / 100) * inner * 2;
+        svg.appendChild(svgEl("rect", {
+          x: 80 - inner,
+          y: level,
+          width: inner * 2,
+          height: 80 + inner - level,
+          fill: short.color,
+          "clip-path": `url(#${clipId})`,
+        }));
+
+        if (week.pace !== null) {
+          svg.appendChild(svgEl("line", {
+            x1: 80, y1: 2, x2: 80, y2: 18,
+            stroke: "#f8fafc",
+            "stroke-width": 2.5,
+            transform: `rotate(${week.pace * 3.6} 80 80)`,
+          }));
+        }
+        if (short.pace !== null) {
+          // Keep the line off the very top and bottom, where the circle has no width
+          const y = 80 + inner - (Math.max(3, Math.min(97, short.pace)) / 100) * inner * 2;
+          svg.appendChild(svgEl("line", {
+            x1: 80 - inner, y1: y, x2: 80 + inner, y2: y,
+            stroke: "#f8fafc",
+            "stroke-width": 2,
+            "clip-path": `url(#${clipId})`,
+          }));
+        }
+
+        const text = svgEl("text", {
+          x: 80, y: 85,
+          "text-anchor": "middle",
+          fill: "#f8fafc",
+          stroke: "#0b0f17",
+          "stroke-width": 3,
+          "paint-order": "stroke",
+          "font-size": 16,
+          "font-weight": 650,
+        });
+        text.textContent = pair.short ? `5h ${formatPercent(short.pct)}` : "No 5h";
+        svg.appendChild(text);
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "gauge-name";
+        nameEl.textContent = name;
+        const weekEl = document.createElement("div");
+        weekEl.className = "gauge-week";
+        weekEl.textContent = pair.weekly ? `Week ${formatPercent(week.pct)}` : "No weekly";
+
+        gauge.append(svg, nameEl, weekEl);
+        return gauge;
+      }
+
+      function renderCompact(data) {
+        const nodes = [];
+        let index = 0;
+        for (const provider of activeProviders(data)) {
+          const limits = Array.isArray(provider.limits) ? provider.limits : [];
+          if (provider.status !== "ok" || (limits.length === 0 && provider.raw)) {
+            const box = document.createElement("div");
+            box.className = "error-box";
+            box.textContent = provider.status !== "ok"
+              ? `${provider.name}: ${provider.error || "Unable to fetch usage data."}`
+              : `${provider.name}: could not parse limits. Switch to the full view for raw output.`;
+            nodes.push(box);
+            continue;
+          }
+          const pairs = pairLimits(limits);
+          for (const pair of pairs) {
+            nodes.push(createGauge(pair, gaugeName(pair, provider, pairs.length), provider.name, index++));
+          }
+        }
+        if (nodes.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "empty-note";
+          empty.textContent = "No usage limits reported.";
+          nodes.push(empty);
+        }
+        compactViewEl.replaceChildren(...nodes);
+      }
+
+      function setView(compact) {
+        document.body.classList.toggle("compact", compact);
+        viewToggleEl.textContent = compact ? "Full" : "Compact";
+        viewToggleEl.title = compact ? "Show the full dashboard" : "Show the compact view";
+      }
+
       function svgEl(tag, attrs = {}) {
         const el = document.createElementNS(SVG_NS, tag);
         for (const [k, v] of Object.entries(attrs)) {
@@ -1612,6 +1840,7 @@
         latestData = data;
         updateFreshness();
         renderUsageSections(data);
+        renderCompact(data);
       }
 
       async function fetchUsage() {
@@ -1664,11 +1893,35 @@
         }
       });
 
+      // ?view=compact or ?view=full overrides the remembered choice.
+      let savedView = null;
+      try {
+        savedView = localStorage.getItem(VIEW_KEY);
+      } catch (_) {
+        // Storage can be blocked; fall back to the full view
+      }
+      setView((new URLSearchParams(location.search).get("view") || savedView) === "compact");
+
+      viewToggleEl.addEventListener("click", () => {
+        const compact = !document.body.classList.contains("compact");
+        setView(compact);
+        try {
+          localStorage.setItem(VIEW_KEY, compact ? "compact" : "full");
+        } catch (_) {
+          // Not remembered, but the toggle still works
+        }
+        if (!compact) {
+          // The heatmap could not scroll to the latest week while hidden
+          heatmapScrollEl.scrollLeft = heatmapScrollEl.scrollWidth;
+        }
+      });
+
       fetchUsage();
       setInterval(() => {
         if (latestData) {
           updateFreshness();
           renderUsageSections(latestData);
+          renderCompact(latestData);
         }
         renderCharts();
       }, 30_000);
