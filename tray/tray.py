@@ -18,6 +18,8 @@ import threading
 import urllib.request
 import webbrowser
 
+from settings import load_on_top, save_on_top
+
 DEFAULT_URL = "http://localhost:8080"
 REFRESH_SECONDS = 60
 STALE_SECONDS = 15 * 60
@@ -93,29 +95,19 @@ def draw_icon(percent: float, colour: str):
     return image
 
 
-def data_dir() -> Path:
-    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".cache")
-    return Path(base) / "ai-usage-tray"
-
-
 class Popup:
     """The compact view window, run as popup.py so each GUI has its own process."""
 
     def __init__(self, url: str) -> None:
         self.url = f"{url}/?view=compact"
         self.process: subprocess.Popen | None = None
-        self.settings = data_dir() / "settings.json"
-        try:
-            self.on_top = bool(json.loads(self.settings.read_text())["on_top"])
-        except (OSError, ValueError, KeyError, TypeError):
-            self.on_top = False
 
     def is_open(self) -> bool:
         return bool(self.process and self.process.poll() is None)
 
     def open(self) -> None:
         args = [sys.executable, str(Path(__file__).with_name("popup.py")), self.url]
-        if self.on_top:
+        if load_on_top():
             args.append("--on-top")
         self.process = subprocess.Popen(args)
 
@@ -132,12 +124,7 @@ class Popup:
             self.open()
 
     def toggle_on_top(self) -> None:
-        self.on_top = not self.on_top
-        try:
-            self.settings.parent.mkdir(parents=True, exist_ok=True)
-            self.settings.write_text(json.dumps({"on_top": self.on_top}))
-        except OSError:
-            pass  # Still applies until the tray is closed
+        save_on_top(not load_on_top())
         if self.is_open():
             self.close()
             self.open()
@@ -175,7 +162,7 @@ def main() -> None:
             pystray.MenuItem(
                 "Keep on top",
                 lambda: popup.toggle_on_top(),
-                checked=lambda item: popup.on_top,
+                checked=lambda item: load_on_top(),
             ),
             pystray.MenuItem("Open dashboard", lambda: webbrowser.open(url)),
             pystray.MenuItem("Quit", quit_tray),

@@ -4,11 +4,58 @@ from __future__ import annotations
 
 import argparse
 import sys
+import webbrowser
 
 import webview
 
+from settings import load_on_top, save_on_top
+
 WIDTH, HEIGHT = 420, 168
 MARGIN = 12
+
+# Left click hides (a drag still moves the window); right click opens a menu
+CONTROLS_JS = """
+(() => {
+  let onTop = ON_TOP, start = null;
+  const menu = document.createElement('div');
+  menu.id = 'panel-menu';
+  menu.style.cssText = 'position:fixed;display:none;z-index:99;min-width:160px;padding:4px;'
+    + 'background:#192233;border:1px solid #3a4a68;border-radius:8px;font-size:13px';
+  const add = (label, action) => {
+    const item = document.createElement('div');
+    item.textContent = label;
+    item.style.cssText = 'padding:6px 10px;border-radius:5px;cursor:pointer;white-space:nowrap';
+    item.onmouseenter = () => item.style.background = '#2a3750';
+    item.onmouseleave = () => item.style.background = '';
+    item.onclick = () => { menu.style.display = 'none'; action(item); };
+    menu.appendChild(item);
+  };
+  const topLabel = () => (onTop ? '\\u2713 ' : '\\u2003') + 'Keep on top';
+  add('\\u2003Open dashboard', () => pywebview.api.open_dashboard());
+  add(topLabel(), item => pywebview.api.toggle_on_top().then(v => { onTop = v; item.textContent = topLabel(); }));
+  add('\\u2003Hide', () => pywebview.api.hide());
+  document.body.appendChild(menu);
+
+  addEventListener('contextmenu', e => {
+    e.preventDefault();
+    menu.style.display = 'block';
+    menu.style.left = Math.max(4, Math.min(e.clientX, innerWidth - menu.offsetWidth - 4)) + 'px';
+    menu.style.top = Math.max(4, Math.min(e.clientY, innerHeight - menu.offsetHeight - 4)) + 'px';
+  });
+  addEventListener('mousedown', e => {
+    start = e.button === 0 && !menu.contains(e.target) ? [e.screenX, e.screenY] : null;
+  }, true);
+  addEventListener('mouseup', e => {
+    if (!start || e.button !== 0) return;
+    const moved = Math.hypot(e.screenX - start[0], e.screenY - start[1]);
+    start = null;
+    if (moved > 4) return;
+    if (menu.style.display === 'block') menu.style.display = 'none';
+    else pywebview.api.hide();
+  }, true);
+  addEventListener('keydown', e => { if (e.key === 'Escape') pywebview.api.hide(); });
+})();
+"""
 
 
 def place_window(handle: int) -> None:
@@ -57,14 +104,24 @@ def main() -> None:
         if sys.platform == "win32":
             place_window(window.native.Handle.ToInt64())
 
-    def close_on_escape() -> None:
-        window.expose(window.destroy)
-        window.evaluate_js(
-            "addEventListener('keydown', e => { if (e.key === 'Escape') pywebview.api.destroy(); })"
-        )
+    def hide() -> None:
+        window.destroy()
+
+    def open_dashboard() -> None:
+        webbrowser.open(args.url.split("?")[0])
+
+    def toggle_on_top() -> bool:
+        value = not load_on_top()
+        save_on_top(value)
+        window.on_top = value
+        return value
+
+    def add_controls() -> None:
+        window.expose(hide, open_dashboard, toggle_on_top)
+        window.evaluate_js(CONTROLS_JS.replace("ON_TOP", "true" if load_on_top() else "false"))
 
     window.events.shown += place
-    window.events.loaded += close_on_escape
+    window.events.loaded += add_controls
     webview.start()
 
 
