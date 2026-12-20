@@ -10,8 +10,8 @@ A lightweight, zero-dependency local web dashboard that tracks your subscription
 - **Local & private:** Binds to `127.0.0.1:8080` by default. Never stores, reads, or prints API keys or credential files — reuses the CLIs you are already signed into.
 - **Zero quota consumption:** Queries lightweight account-status metadata only (0 LLM tokens used).
 - **Time-window layout:**
-  - **Weekly Usage** (top): horizontal progress bars across all detected models with pace-aware green/amber/red colours and linear expected-pace markers.
-  - **5-Hour Usage** (middle): vertical bar chart columns with dashed 60%/85% guides and horizontal pace markers.
+  - **5-Hour Usage** (top): vertical bar chart columns with dashed 60%/85% guides and horizontal pace markers.
+  - **Weekly Usage** (middle): horizontal progress bars across all detected models with pace-aware green/amber/red colours and linear expected-pace markers.
   - **Weekly Activity & Combined Utilisation** (bottom): blue heatmap-matched combined weekly bar and a 52-week blue heatmap (`Combined` + each model) with hover tooltips.
 - **Auto-detect & extensible:** Automatically detects whichever supported CLIs are installed and skips missing ones cleanly. Add any other AI tool via `config.json`.
 
