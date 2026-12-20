@@ -1361,8 +1361,8 @@
       function createGauge(pair, name, providerName, index) {
         const week = limitState(pair.weekly);
         const short = limitState(pair.short);
-        const radius = 70;
-        const inner = 58;
+        const radius = 73;
+        const inner = 66;
         const length = 2 * Math.PI * radius;
         const summary = `${providerName} · ${name}\n${describeLimit("Week", pair.weekly)}\n${describeLimit("5 hour", pair.short)}`;
 
@@ -1377,7 +1377,7 @@
         const clip = svgEl("clipPath", { id: clipId });
         clip.appendChild(svgEl("circle", { cx: 80, cy: 80, r: inner }));
 
-        const ring = { cx: 80, cy: 80, r: radius, fill: "none", "stroke-width": 14 };
+        const ring = { cx: 80, cy: 80, r: radius, fill: "none", "stroke-width": 6 };
         svg.append(title, clip, svgEl("circle", { ...ring, stroke: "var(--surface-subtle)" }));
         if (week.pct > 0) {
           svg.appendChild(svgEl("circle", {
@@ -1401,7 +1401,7 @@
 
         if (week.pace !== null) {
           svg.appendChild(svgEl("line", {
-            x1: 80, y1: 2, x2: 80, y2: 18,
+            x1: 80, y1: 2, x2: 80, y2: 12,
             stroke: "#f8fafc",
             "stroke-width": 2.5,
             transform: `rotate(${week.pace * 3.6} 80 80)`,
