@@ -159,6 +159,49 @@ WantedBy=default.target
 
 Enable it with `systemctl --user enable --now ai-usage-dashboard.service`.
 
+## Uninstall
+
+Deleting the project folder also deletes your usage history (`data/`) and any `config.json`. Your AI CLIs are not affected.
+
+### Tray icon (if installed)
+
+1. Right-click the icon → **Quit**.
+2. Windows: remove its shortcut from the folder opened by `Win + R` → `shell:startup`, if you added one.
+3. Delete the folder you ran the tray from, including its `.venv`.
+4. Delete its saved settings: `%LOCALAPPDATA%\ai-usage-tray` (Windows) or `~/.cache/ai-usage-tray` (macOS).
+
+### Dashboard on Windows (native or WSL)
+
+In **Task Scheduler**, end and delete the task you created. For the WSL setup above, in PowerShell (as administrator if refused):
+
+```powershell
+Stop-ScheduledTask -TaskName 'AI Usage Dashboard'
+Unregister-ScheduledTask -TaskName 'AI Usage Dashboard'
+```
+
+If the page still loads, restart the PC. Then delete the project folder.
+
+### Dashboard on macOS
+
+```bash
+launchctl unload ~/Library/LaunchAgents/com.local.ai-usage-dashboard.plist
+rm ~/Library/LaunchAgents/com.local.ai-usage-dashboard.plist
+```
+
+Then delete the project folder.
+
+### Dashboard on Linux
+
+```bash
+systemctl --user disable --now ai-usage-dashboard.service
+rm ~/.config/systemd/user/ai-usage-dashboard.service
+systemctl --user daemon-reload
+```
+
+Then delete the project folder.
+
+If you never set up auto-start, just stop `server.py` with `Ctrl + C` and delete the folder.
+
 ## License
 
 [MIT](LICENSE)
