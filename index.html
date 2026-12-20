@@ -815,6 +815,54 @@
       flex-basis: 100%;
     }
 
+    .sections-menu {
+      position: relative;
+    }
+
+    .sections-menu summary {
+      list-style: none;
+      cursor: pointer;
+      color: var(--text);
+      font-size: 0.82rem;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 12px;
+    }
+
+    .sections-menu summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .sections-list {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      white-space: nowrap;
+      padding: 10px 14px;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+    }
+
+    .sections-list label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .card[hidden],
+    .pace-legend[hidden] {
+      display: none;
+    }
+
     footer {
       margin-top: 22px;
       font-size: 0.8rem;
@@ -830,6 +878,14 @@
       <div class="meta">
         <span id="status-dot" class="status-dot"></span>
         <span id="last-updated">Loading…</span>
+        <details id="sections-menu" class="sections-menu">
+          <summary>Sections</summary>
+          <div class="sections-list">
+            <label><input type="checkbox" data-section="five-hour" checked> 5-Hour</label>
+            <label><input type="checkbox" data-section="weekly" checked> Weekly</label>
+            <label><input type="checkbox" data-section="history" checked> History</label>
+          </div>
+        </details>
       </div>
     </header>
 
@@ -1898,6 +1954,52 @@
       // The tray pop-up loads the page with ?view=compact
       const isCompact = new URLSearchParams(location.search).get("view") === "compact";
       document.body.classList.toggle("compact", isCompact);
+
+      // Show or hide whole sections, remembered in this browser
+      const SECTIONS_KEY = "hidden-sections";
+      const sectionsMenu = document.getElementById("sections-menu");
+      const sectionBoxes = [...sectionsMenu.querySelectorAll("input[data-section]")];
+      let hiddenSections = [];
+      try {
+        const saved = JSON.parse(localStorage.getItem(SECTIONS_KEY));
+        if (Array.isArray(saved)) hiddenSections = saved;
+      } catch (_) {
+        // Storage blocked or malformed: show everything
+      }
+
+      function applySections() {
+        for (const box of sectionBoxes) {
+          const heading = document.getElementById(`${box.dataset.section}-heading`);
+          heading.closest("section").hidden = !box.checked;
+        }
+        // The pace legend only describes the two usage sections
+        document.querySelector(".pace-legend").hidden = sectionBoxes
+          .filter((box) => box.dataset.section !== "history")
+          .every((box) => !box.checked);
+      }
+
+      for (const box of sectionBoxes) {
+        box.checked = !hiddenSections.includes(box.dataset.section);
+        box.addEventListener("change", () => {
+          applySections();
+          try {
+            localStorage.setItem(SECTIONS_KEY, JSON.stringify(
+              sectionBoxes.filter((b) => !b.checked).map((b) => b.dataset.section)
+            ));
+          } catch (_) {
+            // Not remembered, but the tick box still works
+          }
+          if (box.dataset.section === "history" && box.checked) {
+            // The heatmap could not scroll to the latest week while hidden
+            heatmapScrollEl.scrollLeft = heatmapScrollEl.scrollWidth;
+          }
+        });
+      }
+      applySections();
+
+      document.addEventListener("click", (e) => {
+        if (!sectionsMenu.contains(e.target)) sectionsMenu.open = false;
+      });
 
       fetchUsage();
       setInterval(() => {
