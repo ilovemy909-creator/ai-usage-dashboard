@@ -29,6 +29,8 @@ python3 server.py
 
 Open **http://localhost:8080** in your browser.
 
+For a friendlier bookmark, **http://ai-usage.localhost:8080** also works in Chrome, Edge and Firefox. Safari may not open it, so use `localhost` there.
+
 ### Optional CLI flags
 
 ```bash
