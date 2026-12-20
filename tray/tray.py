@@ -1,6 +1,6 @@
 """Optional tray icon for the AI Usage Dashboard (Windows; macOS experimental).
 
-Shows the highest weekly usage as a coloured bar. "Show usage" opens the compact
+Shows the highest weekly usage as a coloured ring. "Show usage" opens the compact
 view in a small window and "Open dashboard" opens the full page. The dashboard
 server must already be running. Needs the packages in requirements.txt.
 """
@@ -12,7 +12,6 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import threading
@@ -22,7 +21,6 @@ import webbrowser
 DEFAULT_URL = "http://localhost:8080"
 REFRESH_SECONDS = 60
 STALE_SECONDS = 15 * 60
-POPUP_WIDTH, POPUP_HEIGHT = 420, 200
 COLOURS = {"green": "#22c55e", "amber": "#f59e0b", "red": "#ef4444", "grey": "#8ea0ba"}
 
 
@@ -87,77 +85,62 @@ def draw_icon(percent: float, colour: str):
 
     image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((12, 2, 52, 62), radius=8, fill="#192233", outline="#8ea0ba", width=3)
-    height = round(52 * min(100.0, max(0.0, percent)) / 100)
-    if height:
-        draw.rectangle((17, 57 - height, 47, 57), fill=COLOURS[colour])
+    draw.ellipse((2, 2, 62, 62), fill="#192233")
+    draw.arc((3, 3, 61, 61), 0, 360, fill="#4a5a78", width=14)
+    sweep = 360 * min(100.0, max(0.0, percent)) / 100
+    if sweep:
+        draw.arc((3, 3, 61, 61), -90, sweep - 90, fill=COLOURS[colour], width=14)
     return image
 
 
-def find_browser() -> str | None:
-    """A Chromium browser, which can show a page as a bare app window."""
-    if sys.platform == "win32":
-        for root in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
-            for tail in (r"Microsoft\Edge\Application\msedge.exe",
-                         r"Google\Chrome\Application\chrome.exe"):
-                path = Path(os.environ.get(root, "")) / tail
-                if os.environ.get(root) and path.is_file():
-                    return str(path)
-    if sys.platform == "darwin":
-        for path in ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-                     "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"):
-            if Path(path).is_file():
-                return path
-    return shutil.which("chromium") or shutil.which("google-chrome")
-
-
-def popup_position() -> str | None:
-    """Bottom-right corner of the Windows work area, next to the tray."""
-    if sys.platform != "win32":
-        return None
-    import ctypes
-    from ctypes import wintypes
-
-    area = wintypes.RECT()
-    if not ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(area), 0):
-        return None
-    return f"{area.right - POPUP_WIDTH - 12},{area.bottom - POPUP_HEIGHT - 12}"
+def data_dir() -> Path:
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".cache")
+    return Path(base) / "ai-usage-tray"
 
 
 class Popup:
-    """The compact view window. Choosing "Show usage" again closes it."""
+    """The compact view window, run as popup.py so each GUI has its own process."""
 
     def __init__(self, url: str) -> None:
         self.url = f"{url}/?view=compact"
         self.process: subprocess.Popen | None = None
+        self.settings = data_dir() / "settings.json"
+        try:
+            self.on_top = bool(json.loads(self.settings.read_text())["on_top"])
+        except (OSError, ValueError, KeyError, TypeError):
+            self.on_top = False
+
+    def is_open(self) -> bool:
+        return bool(self.process and self.process.poll() is None)
+
+    def open(self) -> None:
+        args = [sys.executable, str(Path(__file__).with_name("popup.py")), self.url]
+        if self.on_top:
+            args.append("--on-top")
+        self.process = subprocess.Popen(args)
 
     def close(self) -> None:
-        if self.process and self.process.poll() is None:
+        if self.is_open():
             self.process.terminate()
+            self.process.wait(timeout=10)
         self.process = None
 
     def toggle(self) -> None:
-        if self.process and self.process.poll() is None:
+        if self.is_open():
             self.close()
-            return
-        browser = find_browser()
-        if not browser:
-            webbrowser.open(self.url)
-            return
-        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".cache")
-        args = [
-            browser,
-            f"--app={self.url}",
-            # A separate profile so the window size and position are respected
-            f"--user-data-dir={Path(base) / 'ai-usage-tray' / 'browser'}",
-            f"--window-size={POPUP_WIDTH},{POPUP_HEIGHT}",
-            "--no-first-run",
-            "--no-default-browser-check",
-        ]
-        position = popup_position()
-        if position:
-            args.append(f"--window-position={position}")
-        self.process = subprocess.Popen(args)
+        else:
+            self.open()
+
+    def toggle_on_top(self) -> None:
+        self.on_top = not self.on_top
+        try:
+            self.settings.parent.mkdir(parents=True, exist_ok=True)
+            self.settings.write_text(json.dumps({"on_top": self.on_top}))
+        except OSError:
+            pass  # Still applies until the tray is closed
+        if self.is_open():
+            self.close()
+            self.open()
 
 
 def main() -> None:
@@ -189,6 +172,11 @@ def main() -> None:
         "AI usage",
         pystray.Menu(
             pystray.MenuItem("Show usage", lambda: popup.toggle(), default=True),
+            pystray.MenuItem(
+                "Keep on top",
+                lambda: popup.toggle_on_top(),
+                checked=lambda item: popup.on_top,
+            ),
             pystray.MenuItem("Open dashboard", lambda: webbrowser.open(url)),
             pystray.MenuItem("Quit", quit_tray),
         ),
